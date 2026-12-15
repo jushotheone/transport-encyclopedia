@@ -2,7 +2,8 @@
 // only the Creator Hub, after the PIN, ever uses this.
 import { GoogleSpreadsheet } from 'google-spreadsheet'
 import { JWT } from 'google-auth-library'
-import { CHALLENGE_COLUMNS, COLUMNS } from '@/lib/columns'
+import { CHALLENGE_COLUMNS, COLUMNS, MAKER_COLUMNS } from '@/lib/columns'
+import { makerKey } from '@/lib/makers'
 import { devSheet } from '@/lib/devStore'
 
 const on = (v) => ['1', 'true', 'on', 'yes'].includes(String(v || '').toLowerCase())
@@ -39,6 +40,30 @@ export function makeStore(openSheet) {
       await sheet.saveUpdatedCells()
       return true
     },
+    async makerKeys() {
+      const rows = await (await openSheet('Manufacturers')).getRows()
+      return new Set(rows.map((r) => makerKey(r._rawData?.[0])).filter(Boolean))
+    },
+    async appendMakers(list) {
+      const sheet = await openSheet('Manufacturers')
+      if (sheet.addRows) await sheet.addRows(list, { raw: true })
+      else for (const cells of list) await sheet.addRow(cells, { raw: true })
+    },
+    // Finds the company by name (column A) and rewrites its row. Returns false when it is not in the tab.
+    async replaceMaker(key, cells) {
+      const sheet = await openSheet('Manufacturers')
+      const row = (await sheet.getRows()).find((r) => makerKey(r._rawData?.[0]) === key)
+      if (!row) return false
+      const n = row.rowNumber
+      await sheet.loadCells(`A${n}:${letter(MAKER_COLUMNS.length - 1)}${n}`)
+      cells.forEach((v, i) => {
+        const cell = sheet.getCell(n - 1, i)
+        if (v === '') cell.value = null
+        else cell.stringValue = v
+      })
+      await sheet.saveUpdatedCells()
+      return true
+    },
     async appendChallenge(cells) {
       await (await openSheet('Challenges')).addRow(cells, { raw: true })
     },
@@ -56,6 +81,7 @@ async function googleOpen(title) {
   let sheet = doc.sheetsByTitle[title]
   // The Challenges tab is optional, so it is created the first time a question is published.
   if (!sheet && title === 'Challenges') sheet = await doc.addSheet({ title, headerValues: CHALLENGE_COLUMNS })
+  if (!sheet && title === 'Manufacturers') sheet = await doc.addSheet({ title, headerValues: MAKER_COLUMNS })
   if (!sheet) throw new Error(`The sheet has no tab called "${title}"`)
   return sheet
 }

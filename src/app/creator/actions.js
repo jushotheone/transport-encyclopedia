@@ -46,3 +46,6 @@ export async function updateVehicle(slug, input) {
 export async function publishChallenge(input) {
   return service().publishChallenge(input)
 }
+export async function saveMaker(input, isNew) {
+  return service().saveMaker(input, { isNew: Boolean(isNew) })
+}

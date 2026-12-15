@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Icon from '@/components/Icon'
 import VehicleQuest from '@/components/VehicleQuest'
+import CompanyList from '@/components/CompanyList'
 import { Question } from '@/components/ChallengeGame'
 import { ZionAvatar } from '@/components/Zion'
 import { divisions } from '@/lib/divisions'
@@ -198,7 +199,7 @@ function VehiclePicker({ vehicles, onPick, onNew }) {
   )
 }
 
-export default function CreatorTools({ vehicles, canPublish, review, email, demo }) {
+export default function CreatorTools({ vehicles, makers = [], canPublish, review, email, demo }) {
   const [tab, setTab] = useState('vehicle')
   const [editing, setEditing] = useState(null)
   const [fresh, setFresh] = useState(false) // true when making a brand-new vehicle
@@ -218,13 +219,14 @@ export default function CreatorTools({ vehicles, canPublish, review, email, demo
     return () => window.removeEventListener('creator:edit', onEdit)
   }, [vehicles])
 
-  const tabBtn = (id) => `flex-1 rounded-2xl px-4 py-3 text-lg font-extrabold transition ${tab === id ? 'bg-zts-midnight text-white shadow-lg' : 'bg-white text-zts-midnight shadow'}`
+  const tabBtn = (id) => `flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-2 py-3 text-base font-extrabold transition sm:flex-row sm:gap-2 sm:text-lg ${tab === id ? 'bg-zts-midnight text-white shadow-lg' : 'bg-white text-zts-midnight shadow'}`
   return (
     <div className="space-y-5">
       {!canPublish && <Setup email={email} demo={demo} />}
       <div className="flex gap-2" role="tablist" aria-label="What would you like to make?">
-        <button type="button" role="tab" aria-selected={tab === 'vehicle'} onClick={() => setTab('vehicle')} className={tabBtn('vehicle')}><Icon name="car" className="mr-2 h-5 w-5" />Vehicles</button>
-        <button type="button" role="tab" aria-selected={tab === 'question'} onClick={() => setTab('question')} className={tabBtn('question')}><Icon name="pencil" className="mr-2 h-5 w-5" />New question</button>
+        <button type="button" role="tab" aria-selected={tab === 'vehicle'} onClick={() => setTab('vehicle')} className={tabBtn('vehicle')}><Icon name="car" className="h-5 w-5" />Vehicles</button>
+        <button type="button" role="tab" aria-selected={tab === 'question'} onClick={() => setTab('question')} className={tabBtn('question')}><Icon name="pencil" className="h-5 w-5" />Questions</button>
+        <button type="button" role="tab" aria-selected={tab === 'companies'} onClick={() => setTab('companies')} className={tabBtn('companies')}><Icon name="factory" className="h-5 w-5" />Companies</button>
       </div>
       {tab === 'vehicle' ? (
         <>
@@ -255,6 +257,7 @@ export default function CreatorTools({ vehicles, canPublish, review, email, demo
             key={editing?.slug || 'new'}
             initial={editing}
             vehicles={vehicles}
+            makers={makers}
             onBack={() => { setEditing(null); setFresh(false) }}
             canPublish={canPublish}
             onPublished={(n) => {
@@ -265,6 +268,8 @@ export default function CreatorTools({ vehicles, canPublish, review, email, demo
           />
           )}
         </>
+      ) : tab === 'companies' ? (
+        <CompanyList makers={makers} canPublish={canPublish} />
       ) : (
         <QuestionMaker vehicles={vehicles} canPublish={canPublish} review={review} />
       )}

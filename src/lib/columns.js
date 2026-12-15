@@ -32,3 +32,10 @@ export function toChallengeCells({ vehicle = '', question, correct, wrongs = [],
 
 // One written challenge as a tab-separated row for the optional "Challenges" tab.
 export const toChallengeRow = (c) => toChallengeCells(c).join('\t')
+
+// The "Manufacturers" tab: Zion's company database. Same first columns as the Vehicles tab, so it reads naturally.
+export const MAKER_COLUMNS = ['name', 'slug', 'system', 'image', 'description', 'funFact']
+
+export function toMakerCells(m) {
+  return MAKER_COLUMNS.map((c) => flat(Array.isArray(m[c]) ? m[c].join(', ') : m[c]))
+}

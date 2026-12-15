@@ -1,5 +1,8 @@
 // What happens when Zion presses Publish. All the safety rules live here and are tested with a pretend sheet.
-import { buildChallenge, buildVehicle } from '@/lib/creatorWrite'
+import { buildChallenge, buildMaker, buildVehicle } from '@/lib/creatorWrite'
+import { toMakerCells } from '@/lib/columns'
+import { newMakers } from '@/lib/makers'
+import { slugify } from '@/lib/utils'
 
 const HOUR = 60 * 60 * 1000
 
@@ -39,13 +42,25 @@ export function createService({ isAuthed, store, enabled, review = () => false, 
     }
   }
 
+  // Any company typed on a vehicle that is not in the database yet is added to it, so next time it is one tap away.
+  // Best effort: if this part fails, the vehicle itself is still saved.
+  async function rememberMakers(vehicle) {
+    try {
+      const fresh = newMakers(vehicle.manufacturers || [], await store.makerKeys())
+      if (fresh.length) await store.appendMakers(fresh.map((name) => toMakerCells({ name, slug: slugify(name), system: vehicle.system })))
+      return fresh
+    } catch {
+      return []
+    }
+  }
+
   return {
     publishVehicle: (input) =>
       run(async () => {
         const built = buildVehicle(input, { mode: 'new', existingSlugs: await store.vehicleSlugs() })
         if (!built.ok) return built
         await store.appendVehicle(built.cells)
-        return { ok: true, slug: built.slug }
+        return { ok: true, slug: built.slug, newMakers: await rememberMakers(built.vehicle) }
       }),
 
     updateVehicle: (slug, input) =>
@@ -53,7 +68,18 @@ export function createService({ isAuthed, store, enabled, review = () => false, 
         const built = buildVehicle(input, { mode: 'edit', slug: String(slug || '').trim().toLowerCase() })
         if (!built.ok) return built
         const found = await store.replaceVehicle(built.slug, built.cells)
-        return found ? { ok: true, slug: built.slug } : { ok: false, errors: ['That vehicle could not be found in the sheet.'] }
+        return found ? { ok: true, slug: built.slug, newMakers: await rememberMakers(built.vehicle) } : { ok: false, errors: ['That vehicle could not be found in the sheet.'] }
+      }),
+
+    // Adds a company, or fills in its details (logo, what it makes, fun fact).
+    saveMaker: (input, { isNew = false } = {}) =>
+      run(async () => {
+        const known = await store.makerKeys()
+        const built = buildMaker(input, { mode: isNew ? 'new' : 'edit', knownKeys: known })
+        if (!built.ok) return built
+        if (!isNew && known.has(built.key)) await store.replaceMaker(built.key, built.cells)
+        else await store.appendMakers([built.cells]) // companies only named on a vehicle get their first row here
+        return { ok: true }
       }),
 
     publishChallenge: (input) =>

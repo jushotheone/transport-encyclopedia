@@ -5,8 +5,15 @@ import { sampleChallenges, sampleVehicles } from '@/lib/sampleVehicles'
 import { COLUMNS } from '@/lib/columns'
 import { cleanChoice, splitChoices } from '@/lib/utils'
 import { devRows } from '@/lib/devStore'
+import { mergeMakers, parseMaker } from '@/lib/makers'
 
-const text = (v) => (v ?? '').toString().trim()
+// Some cells were pasted from another tool with leftovers like `"zions_note": "Fighter jets are…",`. Keep only the words.
+const PASTED = /^"[a-z_]+"\s*:\s*"?([\s\S]*?)"?\s*,?$/i
+const text = (v) => {
+  const t = (v ?? '').toString().trim()
+  const m = t.match(PASTED)
+  return m ? m[1].trim() : t
+}
 const list = (v, splitter = /[,|•]+/) =>
   text(v)
     .split(splitter)
@@ -130,5 +137,33 @@ export async function fetchChallenges() {
   } catch (err) {
     console.error('Could not load challenges from Google Sheets:', err.message)
     return []
+  }
+}
+
+// The company database: the optional "Manufacturers" tab merged with every company named on a vehicle.
+async function loadMakersFromSheet() {
+  const auth = new JWT({
+    email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
+    key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+    scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
+  })
+  const doc = new GoogleSpreadsheet(process.env.GOOGLE_SHEET_ID, auth)
+  await doc.loadInfo()
+  const sheet = doc.sheetsByTitle['Manufacturers']
+  if (!sheet) return []
+  const rows = await sheet.getRows()
+  return rows.map((r) => parseMaker(r._rawData)).filter(Boolean)
+}
+
+const loadMakersCached = unstable_cache(loadMakersFromSheet, ['zts-makers'], { revalidate: 300, tags: ['zts-sheet'] })
+
+export async function fetchMakers(vehicles) {
+  const list = vehicles || (await fetchVehicles())
+  if (!isConfigured()) return mergeMakers(devRows('Manufacturers').map(parseMaker), list)
+  try {
+    return mergeMakers(await loadMakersCached(), list)
+  } catch (err) {
+    console.error('Could not load manufacturers from Google Sheets:', err.message)
+    return mergeMakers([], list)
   }
 }

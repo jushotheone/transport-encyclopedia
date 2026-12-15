@@ -15,7 +15,7 @@ export const STEPS = [
   { key: 'zions_note', item: 'zions_note', title: 'Your opinion', ask: 'What is the coolest thing about it, in YOUR opinion?' },
   { key: 'zions_recommendation', item: 'zions_recommendation', title: 'Zion recommends', ask: 'Would you ride it? Who should try it, and why?' },
   { key: 'origin_country', item: 'origin_country', title: 'Where is it from?', ask: 'Tap the country it comes from.' },
-  { key: 'manufacturers', item: 'manufacturers', title: 'Who builds it?', ask: 'Tap a company, or type a new one.' },
+  { key: 'manufacturers', item: 'manufacturers', title: 'Who builds it?', ask: 'Tap the companies that build it. Search for one, or add a new one and it is saved for next time.' },
   { key: 'quiz', item: 'quiz', title: 'Make a quiz', ask: 'Try to trick your friends. Make a question, with one right answer and some wrong ones.' },
   { key: 'extras', item: 'image', title: 'Photo and extras', ask: 'Photos, sounds and videos make a card come alive. A grown-up can help you find the links.' },
 ]

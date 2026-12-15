@@ -2,7 +2,8 @@
 // Pure functions (no network), so they can be tested. Returns friendly, plain-English problems for a child.
 import { divisions } from '@/lib/divisions'
 import { flagFor } from '@/lib/flags'
-import { toCells, toChallengeCells } from '@/lib/columns'
+import { toCells, toChallengeCells, toMakerCells } from '@/lib/columns'
+import { makerKey } from '@/lib/makers'
 import { cleanChoice, extractYouTubeID, quizProblem, safeUrl, slugify } from '@/lib/utils'
 
 // Text that starts with = + - @ can be read as a formula by spreadsheet programs, so those characters are removed.
@@ -95,4 +96,27 @@ export function buildChallenge(input, { review = false, knownSlugs = null } = {}
   if (errors.length) return { ok: false, errors }
   // With review on, a grown-up has to change "no" to "yes" in the sheet before the question appears in the games.
   return { ok: true, cells: toChallengeCells({ vehicle, question, correct, wrongs, explanation, approved: review ? 'no' : 'yes' }), review }
+}
+
+// A company in the Manufacturers tab. mode "new" refuses a name the database already has.
+export function buildMaker(input, { mode = 'new', knownKeys = new Set() } = {}) {
+  const errors = []
+  const m = {
+    name: clean(input.name, 60),
+    systems: items(input.systems, 8, 20).map((x) => x.toLowerCase()).filter((x) => divisions.some((d) => d.slug === x)),
+    image: String(input.image ?? '').trim(),
+    description: clean(input.description, 400),
+    funFact: clean(input.funFact, 300),
+  }
+  if (m.name.length < 2) errors.push('Type the company name.')
+  else if (mode === 'new' && knownKeys.has(makerKey(m.name))) errors.push('That company is already in your list.')
+  if (m.image) {
+    const url = safeUrl(m.image)
+    if (url) m.image = url
+    else errors.push('The logo link needs to be a web address that starts with https://')
+  }
+  if (errors.length) return { ok: false, errors }
+  const slug = slugify(m.name)
+  if (!slug) return { ok: false, errors: ['That name needs some letters or numbers in it.'] }
+  return { ok: true, key: makerKey(m.name), cells: toMakerCells({ ...m, slug, system: m.systems }) }
 }

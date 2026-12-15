@@ -4,7 +4,7 @@ import Icon, { DivisionIcon } from '@/components/Icon'
 import { dailyQuestions } from '@/lib/challenges'
 import { divisions } from '@/lib/divisions'
 import { auditVehicles, completeness, creatorBadges } from '@/lib/health'
-import { fetchChallenges, fetchVehicles } from '@/lib/sheets'
+import { fetchChallenges, fetchMakers, fetchVehicles } from '@/lib/sheets'
 import EditVehicleButton from '@/components/EditVehicleButton'
 import { googleConfigured, reviewMode, serviceEmail, writeEnabled } from '@/lib/sheetStore'
 import { ZionAvatar, ZionSays } from '@/components/Zion'
@@ -38,6 +38,7 @@ function impact(vehicles, challenges) {
 export default async function CreatorPage({ searchParams }) {
   if (!(await isCreatorAuthed())) return <CreatorLogin wrong={Boolean((await searchParams)?.wrong)} state={pinState()} />
   const [vehicles, challenges] = await Promise.all([fetchVehicles(), fetchChallenges()])
+  const makers = await fetchMakers(vehicles)
   const issues = auditVehicles(vehicles)
   const errors = issues.filter((i) => i.level === 'error')
   const tips = issues.filter((i) => i.level === 'tip')
@@ -95,7 +96,7 @@ export default async function CreatorPage({ searchParams }) {
 
       <section aria-labelledby="make-h">
         <h2 id="make-h" className="mb-3 text-2xl font-extrabold text-zts-midnight"><Icon name="sparkles" className="mr-2 h-6 w-6 text-zts-orange" />Make something new</h2>
-        <CreatorTools vehicles={vehicles} canPublish={writeEnabled()} review={reviewMode()} email={serviceEmail()} demo={!googleConfigured()} />
+        <CreatorTools vehicles={vehicles} makers={makers} canPublish={writeEnabled()} review={reviewMode()} email={serviceEmail()} demo={!googleConfigured()} />
       </section>
 
       <section aria-labelledby="files-h">

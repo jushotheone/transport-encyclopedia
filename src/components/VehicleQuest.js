@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import Icon from '@/components/Icon'
 import ExplorerCard from '@/components/ExplorerCard'
 import VoiceInput from '@/components/VoiceInput'
+import MakerPicker from '@/components/MakerPicker'
 import { ZionAvatar } from '@/components/Zion'
 import { divisions } from '@/lib/divisions'
 import { completeness } from '@/lib/health'
@@ -96,7 +97,7 @@ function QuizStep({ v, setV, vehicle, sugg }) {
   )
 }
 
-export default function VehicleQuest({ initial, vehicles, canPublish, onPublished, onBack }) {
+export default function VehicleQuest({ initial, vehicles, makers = [], canPublish, onPublished, onBack }) {
   const router = useRouter()
   const [v, setV] = useState(initial ? toForm(initial) : BLANK)
   const [step, setStep] = useState(initial ? null : -1) // -1 = name and division (new vehicles only)
@@ -104,7 +105,12 @@ export default function VehicleQuest({ initial, vehicles, canPublish, onPublishe
   const [pending, start] = useTransition()
   const [saved, setSaved] = useState(false)
   const set = (k) => (val) => setV((x) => ({ ...x, [k]: typeof val === 'string' ? val : val.target.value }))
-  const sugg = useMemo(() => suggestions(vehicles), [vehicles])
+  // Wrong answers for "Which company builds it?" come from the whole company list.
+  const sugg = useMemo(() => {
+    const base = suggestions(vehicles)
+    const names = [...makers].sort((a, b) => b.vehicles.length - a.vehicles.length).map((m) => m.name)
+    return { ...base, makers: names.length ? names : base.makers }
+  }, [vehicles, makers])
 
   const vehicle = useMemo(
     () => ({
@@ -160,6 +166,7 @@ export default function VehicleQuest({ initial, vehicles, canPublish, onPublishe
       play('win')
       confetti({ count: 140, y: 0.5 })
       toast(firstToday ? 'Saved! +10 points for creating today.' : 'Saved! It is live in the app.', 'rocket')
+      if (result.newMakers?.length) setTimeout(() => toast(`Added to your company list: ${result.newMakers.join(', ')}`, 'factory'), 1800)
       setSaved(true)
       router.refresh()
       onPublished({ slug: result.slug, name: v.name.trim(), edited: Boolean(initial), tier: tier.name })
@@ -200,18 +207,7 @@ export default function VehicleQuest({ initial, vehicles, canPublish, onPublishe
         </div>
       ),
       manufacturers: (
-        <div className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            {sugg.makers.slice(0, 16).map((m) => {
-              const list = vehicle.manufacturers
-              const on = list.includes(m)
-              return (
-                <button key={m} type="button" className={chip(on)} aria-pressed={on} onClick={() => { play('tap'); setV((x) => ({ ...x, manufacturers: (on ? list.filter((y) => y !== m) : [...list, m]).join(', ') })) }}>{m}</button>
-              )
-            })}
-          </div>
-          <input aria-label="Companies" className={box} value={v.manufacturers} onChange={set('manufacturers')} placeholder="Or type a company. Use commas for more than one" />
-        </div>
+        <MakerPicker makers={makers} system={v.system} value={vehicle.manufacturers} onChange={(list) => setV((x) => ({ ...x, manufacturers: list.join(', ') }))} />
       ),
       quiz: <QuizStep v={v} setV={setV} vehicle={vehicle} sugg={sugg} />,
       extras: (
